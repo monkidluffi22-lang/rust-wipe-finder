@@ -53,7 +53,8 @@ function normalize(s){
  const wipe=first(s,['lastWipeAt','wipedAt','wipeAt','lastWipe','last_wipe','wipe_at']);
  const wipeDate=wipe?new Date(wipe):null;
  const age=wipeDate&&!isNaN(wipeDate)?Math.max(0,(Date.now()-wipeDate.getTime())/36e5):null;
- const explicitModded=first(s,['modded','isModded','is_modded']);\n const modded=typeof explicitModded==='boolean'?explicitModded:(/\\bx\\s?\\d|modded|oxide|uMod/i.test(name));
+ const explicitModded=first(s,['modded','isModded','is_modded']);
+ const modded=typeof explicitModded==='boolean'?explicitModded:(/\\bx\\s?\\d|modded|oxide|uMod/i.test(name));
  const url=first(s,['url','website','connectUrl','connect_url']);
  const id=String(first(s,['id','slug','ip'])||name);
  return {id,name,players,max,age,modded,url};
