@@ -148,8 +148,8 @@ function normalize(s){
  const wipeDate=wipe?new Date(wipe):null;
  const age=wipeDate&&!isNaN(wipeDate)?Math.max(0,(Date.now()-wipeDate.getTime())/36e5):null;
  const explicitModded=first(s,['modded','isModded','is_modded']);
- const modded=typeof explicitModded==='boolean'?explicitModded:(/\\bx\\s?\\d|modded|oxide|uMod/i.test(name));
- const url=first(s,['url','website','connectUrl','connect_url']); const region=String(first(s,['region','location'])||'').toUpperCase(); const cycleHours=(()=>{const n=first(s,['wipeIntervalHours','wipe_interval_hours','wipeCycleHours']);if(n)return Number(n);const next=first(s,['nextWipe']);if(next&&next.at&&wipeDate){const delta=(new Date(next.at)-wipeDate)/36e5;if(delta>0)return delta;}return null})(); const multiplier=(name.match(/\\b(1|2|3|5|10)x\\b/i)||name.match(/\\bx\\s?(1|2|3|5|10)\\b/i)||[])[1]||null;
+ const modded=typeof explicitModded==='boolean'?explicitModded:(/\bx\s?\\d|modded|oxide|uMod/i.test(name));
+ const url=first(s,['url','website','connectUrl','connect_url']); const region=String(first(s,['region','location'])||'').toUpperCase(); const cycleHours=(()=>{const n=first(s,['wipeIntervalHours','wipe_interval_hours','wipeCycleHours']);if(n)return Number(n);const next=first(s,['nextWipe']);if(next&&next.at&&wipeDate){const delta=(new Date(next.at)-wipeDate)/36e5;if(delta>0)return delta;}return null})(); const multiplier=(name.match(/\b(1|2|3|5|10)x\b/i)||name.match(/\bx\s?(1|2|3|5|10)\b/i)||[])[1]||null;
  const id=String(first(s,['id','slug','ip'])||name);
  return {id,name,players,max,age,modded,url,region,cycleHours,multiplier};
 }
