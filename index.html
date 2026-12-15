@@ -28,7 +28,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:25px 10px}
 <body>
 <header><div class="wrap top"><div class="brand"><div class="logo">⚒</div> RUST WIPE FINDER</div><div class="status" id="status">● <b>Готов к поиску</b></div></div></header>
 <main>
-<section class="hero"><h1>Найди сервер для следующего вайпа</h1><p>Поиск серверов Rust по онлайну, типу и свежести вайпа. Данные загружаются из открытого каталога Rustly.</p><div class="stats"><div class="stat"><strong id="total">—</strong><span>серверов загружено</span></div><div class="stat"><strong id="shown">—</strong><span>подходит под фильтры</span></div><div class="stat"><strong id="updated">—</strong><span>последнее обновление</span></div></div></section>
+<section class="hero"><h1>Найди сервер для следующего вайпа</h1><p>Поиск серверов Rust по онлайну, типу и свежести вайпа. Данные обновляются автоматически через GitHub Actions.</p><div class="stats"><div class="stat"><strong id="total">—</strong><span>серверов загружено</span></div><div class="stat"><strong id="shown">—</strong><span>подходит под фильтры</span></div><div class="stat"><strong id="updated">—</strong><span>последнее обновление</span></div></div></section>
 <section class="filters">
 <input class="wide" id="search" placeholder="Поиск по названию сервера…" autocomplete="off">
 <select id="type"><option value="all">Все типы</option><option value="vanilla">Vanilla</option><option value="modded">Modded</option></select>
@@ -39,10 +39,10 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:25px 10px}
 <div class="note" id="notice">Загрузка списка серверов… Фильтры по вайпу и множителю могут зависеть от данных, которые указывает сам каталог.</div>
 <div class="listhead"><h2 id="listTitle">Список серверов</h2><span class="status" id="countLabel"></span></div>
 <div class="servers" id="servers"><div class="empty">Подключаемся к каталогу серверов…</div></div>
-<footer>Rust Wipe Finder · Данные стороннего каталога Rustly · Автообновление каждые 5 минут, пока страница открыта.</footer>
+<footer>Rust Wipe Finder · Данные стороннего каталога Rustly · Список обновляется автоматически примерно каждые 15 минут.</footer>
 </main>
 <script>
-const API='https://rustly.com/api/v1/servers/';
+const DATA_URL='./data/servers.json';
 const $=id=>document.getElementById(id);
 let all=[],favorites=new Set(JSON.parse(localStorage.getItem('rwf_favorites')||'[]')),showFav=false,lastUpdated=null;
 function first(o,keys){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null}
@@ -50,14 +50,13 @@ function normalize(s){
  const name=String(first(s,['name','hostname','title'])||'Без названия');
  const players=Number(first(s,['players','playerCount','online','population'])||0);
  const max=Number(first(s,['maxPlayers','max_players','capacity'])||0);
- const updated=first(s,['updatedAt','updated_at','lastSeen','last_seen']);
  const wipe=first(s,['wipedAt','wipeAt','lastWipe','last_wipe','wipe_at']);
  const wipeDate=wipe?new Date(wipe):null;
  const age=wipeDate&&!isNaN(wipeDate)?Math.max(0,(Date.now()-wipeDate.getTime())/36e5):null;
- const modded=Boolean(first(s,['modded','isModded','is_modded']))||/\bx\s?\d|modded|oxide|uMod/i.test(name);
+ const modded=Boolean(first(s,['modded','isModded','is_modded']))||/\\bx\\s?\\d|modded|oxide|uMod/i.test(name);
  const url=first(s,['url','website','connectUrl','connect_url']);
  const id=String(first(s,['id','slug','ip'])||name);
- return {id,name,players,max,age,updated,modded,url};
+ return {id,name,players,max,age,modded,url};
 }
 function ageText(h){if(h===null)return 'Нет данных';if(h<1)return Math.round(h*60)+' мин';if(h<24)return Math.floor(h)+' ч';return Math.floor(h/24)+' д '+Math.floor(h%24)+' ч'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -69,31 +68,22 @@ function render(){
  $('servers').innerHTML=rows.length?rows.map(s=>'<article class="server"><h3>'+esc(s.name)+'</h3><div class="meta"><span class="tag '+(!s.modded?'good':'')+'">'+(s.modded?'Modded / модифицированный':'Vanilla / без модов')+'</span><span class="tag">Вайп: '+ageText(s.age)+'</span></div><div class="numbers"><div class="number"><b>'+s.players.toLocaleString('ru-RU')+'</b><small>игроков онлайн</small></div><div class="number"><b>'+(s.max||'—')+'</b><small>максимум</small></div><div class="number"><b>'+ageText(s.age)+'</b><small>возраст вайпа</small></div></div><div class="serverfoot"><button class="btn '+(favorites.has(s.id)?'active':'')+'" data-fav="'+esc(s.id)+'">'+(favorites.has(s.id)?'★ В избранном':'☆ В избранное')+'</button>'+(s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">Открыть сервер ↗</a>':'<span class="status">Ссылка недоступна</span>')+'</div></article>').join(''):'<div class="empty">Ничего не найдено. Измени фильтры или обнови список.</div>';
 }
 async function load(){
- $('status').textContent='● Загрузка…';$('refresh').disabled=true;$('notice').className='note';$('notice').textContent='Получаем серверы из Rustly…';
+ $('status').textContent='● Загрузка…';$('refresh').disabled=true;$('notice').className='note';$('notice').textContent='Загружаем обновлённый список серверов…';
  try{
-  let page=1,items=[],pages=1;
-  do{
-   const u=new URL(API);u.searchParams.set('page',page);u.searchParams.set('perPage',50);
-   const res=await fetch(u,{headers:{'Accept':'application/json'}});
-   if(!res.ok)throw new Error('Каталог ответил HTTP '+res.status);
-   const data=await res.json();
-   const batch=Array.isArray(data)?data:(data.servers||data.data||data.results||[]);
-   if(!Array.isArray(batch))throw new Error('Неожиданный формат ответа API');
-   items.push(...batch);
-   const totalPages=Number(data.totalPages||data.lastPage||data.meta?.last_page||0);
-   pages=totalPages||((batch.length===50&&page<10)?page+1:page);
-   page++;
-   if(page>10)break;
-  }while(page<=pages);
-  all=items.map(normalize);lastUpdated=new Date();
+  const res=await fetch(DATA_URL+'?v='+Date.now(),{cache:'no-store'});
+  if(!res.ok)throw new Error('Файл данных недоступен: HTTP '+res.status);
+  const data=await res.json();
+  if(!Array.isArray(data.servers))throw new Error('Файл данных имеет неверный формат');
+  all=data.servers.map(normalize);
+  lastUpdated=data.generatedAt?new Date(data.generatedAt):new Date();
   $('updated').textContent=lastUpdated.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
   $('status').innerHTML='● <b>Данные обновлены</b>';
-  $('notice').textContent='Загружено '+all.length+' серверов. Обновлено: '+lastUpdated.toLocaleString('ru-RU')+'.';
+  $('notice').textContent='Загружено '+all.length+' серверов. Последнее обновление каталога: '+lastUpdated.toLocaleString('ru-RU')+'. Данные обновляет GitHub Actions.';
   render();
  }catch(e){
   $('status').textContent='● Ошибка загрузки';$('notice').className='note error';
-  $('notice').textContent='Не удалось получить список: '+e.message+'. Возможно, API временно недоступен или запрещён запрос с сайта (CORS). Попробуй обновить страницу позже.';
-  if(!all.length)$('servers').innerHTML='<div class="empty">Не удалось подключиться к каталогу. Проверь интернет и нажми «Обновить».</div>';
+  $('notice').textContent='Не удалось загрузить список: '+e.message+'. Возможно, GitHub Actions ещё не сформировал файл данных.';
+  if(!all.length)$('servers').innerHTML='<div class="empty">Данные ещё не подготовлены. Попробуй обновить страницу через пару минут.</div>';
  }finally{$('refresh').disabled=false}
 }
 $('search').addEventListener('input',render);['type','players','wipe'].forEach(id=>$(id).addEventListener('change',render));
@@ -101,6 +91,6 @@ $('refresh').addEventListener('click',load);
 $('allBtn').addEventListener('click',()=>{showFav=false;$('allBtn').classList.add('active');$('favBtn').classList.remove('active');render()});
 $('favBtn').addEventListener('click',()=>{showFav=true;$('favBtn').classList.add('active');$('allBtn').classList.remove('active');render()});
 $('servers').addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;const id=b.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);localStorage.setItem('rwf_favorites',JSON.stringify([...favorites]));render()});
-load();setInterval(load,300000);
+load();setInterval(load,60000);
 </script>
 </body></html>
