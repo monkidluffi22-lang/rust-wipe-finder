@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ["v*"]
     paths:
       - "index.html"
       - "data/**"
@@ -15,7 +16,8 @@ on:
 
 permissions:
   contents: write
- njobs:
+
+jobs:
   windows:
     runs-on: windows-latest
     steps:
