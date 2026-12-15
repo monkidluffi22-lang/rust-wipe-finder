@@ -45,6 +45,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - run: npm install
       - run: mkdir -p www && printf '<meta http-equiv="refresh" content="0;url=https://monkidluffi22-lang.github.io/rust-wipe-finder/">' > www/index.html
       - run: npx cap add android
