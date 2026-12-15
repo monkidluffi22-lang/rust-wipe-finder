@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171b1f">
+<title>Rust Wipe Finder</title>
+<style>
+:root{color-scheme:dark;--bg:#111518;--panel:#1b2227;--panel2:#222b31;--line:#303b42;--text:#eef2f3;--muted:#9aa8af;--orange:#e87932;--green:#67c587;--red:#e47777}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -20%,#34414a 0,#111518 48%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{border-bottom:1px solid var(--line);background:#151b20dd;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
+.wrap{max-width:1180px;margin:auto;padding:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px;font-weight:850;font-size:20px;letter-spacing:.3px}.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#f49a52,#b84c20);display:grid;place-items:center;font-size:22px}
+.status{color:var(--muted);font-size:12px}.status b{color:var(--green)}main{max-width:1180px;margin:auto;padding:24px 16px 60px}
+.hero{padding:24px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,#242d33,#1a2025);margin-bottom:18px}.hero h1{font-size:clamp(25px,5vw,38px);line-height:1.12;margin:0 0 8px}.hero p{margin:0;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stat{background:#12181c88;border:1px solid var(--line);border-radius:12px;padding:12px}.stat strong{display:block;font-size:23px}.stat span{color:var(--muted);font-size:12px}
+.filters{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin-bottom:14px}
+input,select,button{font:inherit}input,select{width:100%;min-width:0;background:#11171b;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;outline:none}input:focus,select:focus{border-color:var(--orange)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 18px}.btn{border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);padding:9px 13px;cursor:pointer}.btn.primary{background:var(--orange);border-color:var(--orange);color:#1b120c;font-weight:750}.btn.active{border-color:var(--orange);color:#ffb47e}
+.note{padding:11px 13px;border-radius:10px;background:#1a2429;border:1px solid var(--line);color:var(--muted);font-size:13px;margin:12px 0}.note.error{border-color:#794545;color:#f0aaaa}
+.listhead{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 10px;gap:10px}.listhead h2{font-size:18px;margin:0}.servers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.server{border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#20292f,#171d21);padding:15px;min-width:0}.server h3{margin:0 0 5px;font-size:16px;overflow-wrap:anywhere}.meta{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}.tag{font-size:11px;border:1px solid var(--line);border-radius:20px;padding:3px 8px;color:#c5d0d5}.tag.good{color:#8fdda9;border-color:#37664a}.numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.number{background:#11171b;border-radius:9px;padding:8px}.number b{display:block;font-size:16px}.number small{color:var(--muted);font-size:11px}.serverfoot{display:flex;justify-content:space-between;align-items:center;gap:8px}.server a{color:#ffad75;text-decoration:none;font-size:13px}.empty{padding:35px 15px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px;grid-column:1/-1}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:25px 10px}
+@media(max-width:760px){.filters{grid-template-columns:1fr 1fr}.filters .wide{grid-column:1/-1}.servers{grid-template-columns:1fr}}
+@media(max-width:420px){.filters{grid-template-columns:1fr}.filters .wide{grid-column:auto}.stats{gap:6px}.stat{padding:9px}.stat strong{font-size:19px}}
+</style>
+</head>
+<body>
+<header><div class="wrap top"><div class="brand"><div class="logo">⚒</div> RUST WIPE FINDER</div><div class="status" id="status">● <b>Готов к поиску</b></div></div></header>
+<main>
+<section class="hero"><h1>Найди сервер для следующего вайпа</h1><p>Поиск серверов Rust по онлайну, типу и свежести вайпа. Данные загружаются из открытого каталога Rustly.</p><div class="stats"><div class="stat"><strong id="total">—</strong><span>серверов загружено</span></div><div class="stat"><strong id="shown">—</strong><span>подходит под фильтры</span></div><div class="stat"><strong id="updated">—</strong><span>последнее обновление</span></div></div></section>
+<section class="filters">
+<input class="wide" id="search" placeholder="Поиск по названию сервера…" autocomplete="off">
+<select id="type"><option value="all">Все типы</option><option value="vanilla">Vanilla</option><option value="modded">Modded</option></select>
+<select id="players"><option value="0">Любой онлайн</option><option value="50">От 50 игроков</option><option value="100">От 100 игроков</option><option value="250" selected>От 250 игроков</option><option value="500">От 500 игроков</option></select>
+<select id="wipe"><option value="9999">Любой вайп</option><option value="12">До 12 часов</option><option value="24">До 24 часов</option><option value="36" selected>До 36 часов</option><option value="48">До 48 часов</option><option value="168">До 7 дней</option></select>
+</section>
+<div class="actions"><button class="btn active" id="allBtn">Все серверы</button><button class="btn" id="favBtn">★ Избранное</button><button class="btn primary" id="refresh">↻ Обновить</button></div>
+<div class="note" id="notice">Загрузка списка серверов… Фильтры по вайпу и множителю могут зависеть от данных, которые указывает сам каталог.</div>
+<div class="listhead"><h2 id="listTitle">Список серверов</h2><span class="status" id="countLabel"></span></div>
+<div class="servers" id="servers"><div class="empty">Подключаемся к каталогу серверов…</div></div>
+<footer>Rust Wipe Finder · Данные стороннего каталога Rustly · Автообновление каждые 5 минут, пока страница открыта.</footer>
+</main>
+<script>
+const API='https://rustly.com/api/v1/servers/';
+const $=id=>document.getElementById(id);
+let all=[],favorites=new Set(JSON.parse(localStorage.getItem('rwf_favorites')||'[]')),showFav=false,lastUpdated=null;
+function first(o,keys){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null}
+function normalize(s){
+ const name=String(first(s,['name','hostname','title'])||'Без названия');
+ const players=Number(first(s,['players','playerCount','online','population'])||0);
+ const max=Number(first(s,['maxPlayers','max_players','capacity'])||0);
+ const updated=first(s,['updatedAt','updated_at','lastSeen','last_seen']);
+ const wipe=first(s,['wipedAt','wipeAt','lastWipe','last_wipe','wipe_at']);
+ const wipeDate=wipe?new Date(wipe):null;
+ const age=wipeDate&&!isNaN(wipeDate)?Math.max(0,(Date.now()-wipeDate.getTime())/36e5):null;
+ const modded=Boolean(first(s,['modded','isModded','is_modded']))||/\bx\s?\d|modded|oxide|uMod/i.test(name);
+ const url=first(s,['url','website','connectUrl','connect_url']);
+ const id=String(first(s,['id','slug','ip'])||name);
+ return {id,name,players,max,age,updated,modded,url};
+}
+function ageText(h){if(h===null)return 'Нет данных';if(h<1)return Math.round(h*60)+' мин';if(h<24)return Math.floor(h)+' ч';return Math.floor(h/24)+' д '+Math.floor(h%24)+' ч'}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ const q=$('search').value.toLowerCase().trim(),type=$('type').value,min=Number($('players').value),maxAge=Number($('wipe').value);
+ const rows=all.filter(s=>(!showFav||favorites.has(s.id))&&(!q||s.name.toLowerCase().includes(q))&&(type==='all'||(type==='modded')===s.modded)&&s.players>=min&&(s.age===null||s.age<=maxAge));
+ $('total').textContent=all.length.toLocaleString('ru-RU');$('shown').textContent=rows.length.toLocaleString('ru-RU');$('countLabel').textContent=rows.length+' результатов';
+ $('listTitle').textContent=showFav?'Избранное':'Список серверов';
+ $('servers').innerHTML=rows.length?rows.map(s=>'<article class="server"><h3>'+esc(s.name)+'</h3><div class="meta"><span class="tag '+(!s.modded?'good':'')+'">'+(s.modded?'Modded / модифицированный':'Vanilla / без модов')+'</span><span class="tag">Вайп: '+ageText(s.age)+'</span></div><div class="numbers"><div class="number"><b>'+s.players.toLocaleString('ru-RU')+'</b><small>игроков онлайн</small></div><div class="number"><b>'+(s.max||'—')+'</b><small>максимум</small></div><div class="number"><b>'+ageText(s.age)+'</b><small>возраст вайпа</small></div></div><div class="serverfoot"><button class="btn '+(favorites.has(s.id)?'active':'')+'" data-fav="'+esc(s.id)+'">'+(favorites.has(s.id)?'★ В избранном':'☆ В избранное')+'</button>'+(s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">Открыть сервер ↗</a>':'<span class="status">Ссылка недоступна</span>')+'</div></article>').join(''):'<div class="empty">Ничего не найдено. Измени фильтры или обнови список.</div>';
+}
+async function load(){
+ $('status').textContent='● Загрузка…';$('refresh').disabled=true;$('notice').className='note';$('notice').textContent='Получаем серверы из Rustly…';
+ try{
+  let page=1,items=[],pages=1;
+  do{
+   const u=new URL(API);u.searchParams.set('page',page);u.searchParams.set('perPage',50);
+   const res=await fetch(u,{headers:{'Accept':'application/json'}});
+   if(!res.ok)throw new Error('Каталог ответил HTTP '+res.status);
+   const data=await res.json();
+   const batch=Array.isArray(data)?data:(data.servers||data.data||data.results||[]);
+   if(!Array.isArray(batch))throw new Error('Неожиданный формат ответа API');
+   items.push(...batch);
+   const totalPages=Number(data.totalPages||data.lastPage||data.meta?.last_page||0);
+   pages=totalPages||((batch.length===50&&page<10)?page+1:page);
+   page++;
+   if(page>10)break;
+  }while(page<=pages);
+  all=items.map(normalize);lastUpdated=new Date();
+  $('updated').textContent=lastUpdated.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  $('status').innerHTML='● <b>Данные обновлены</b>';
+  $('notice').textContent='Загружено '+all.length+' серверов. Обновлено: '+lastUpdated.toLocaleString('ru-RU')+'.';
+  render();
+ }catch(e){
+  $('status').textContent='● Ошибка загрузки';$('notice').className='note error';
+  $('notice').textContent='Не удалось получить список: '+e.message+'. Возможно, API временно недоступен или запрещён запрос с сайта (CORS). Попробуй обновить страницу позже.';
+  if(!all.length)$('servers').innerHTML='<div class="empty">Не удалось подключиться к каталогу. Проверь интернет и нажми «Обновить».</div>';
+ }finally{$('refresh').disabled=false}
+}
+$('search').addEventListener('input',render);['type','players','wipe'].forEach(id=>$(id).addEventListener('change',render));
+$('refresh').addEventListener('click',load);
+$('allBtn').addEventListener('click',()=>{showFav=false;$('allBtn').classList.add('active');$('favBtn').classList.remove('active');render()});
+$('favBtn').addEventListener('click',()=>{showFav=true;$('favBtn').classList.add('active');$('allBtn').classList.remove('active');render()});
+$('servers').addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;const id=b.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);localStorage.setItem('rwf_favorites',JSON.stringify([...favorites]));render()});
+load();setInterval(load,300000);
+</script>
+</body></html>
