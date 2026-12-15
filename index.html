@@ -82,6 +82,24 @@ input:hover,select:hover{border-color:#52606b}
 .note.error{background:linear-gradient(145deg,#28191b,#1b1214)}
 ::selection{background:#e58a4e55;color:#fff}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Filter popover modal — matching graphite/orange theme */
+.filter-trigger{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;background:linear-gradient(145deg,#111820,#0c1116);border:1px solid #35404a;border-radius:12px;padding:12px 13px;color:#edf1f4;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.filter-trigger:hover{border-color:#65717a}.filter-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.filter-trigger small{display:block;color:var(--muted);font-size:11px}.filter-trigger strong{font-weight:650}
+.modal-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px;background:#05080bc9;backdrop-filter:blur(9px);opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
+.modal-backdrop.open{opacity:1;visibility:visible}
+.filter-modal{width:min(100%,440px);background:linear-gradient(145deg,#1b232a,#11161b);border:1px solid #39434c;border-radius:22px;padding:22px;box-shadow:0 28px 90px #000a;transform:translateY(12px) scale(.985);transition:transform .24s cubic-bezier(.2,.7,.25,1)}
+.modal-backdrop.open .filter-modal{transform:translateY(0) scale(1)}
+.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:20px}
+.modal-head h2{margin:0;font-size:21px;letter-spacing:-.4px}.modal-head p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.modal-close{border:1px solid #35404a;background:#11171c;color:#cbd2d8;border-radius:11px;width:38px;height:38px;cursor:pointer;font-size:20px}
+.modal-section{margin:18px 0}.modal-section label{display:block;font-weight:700;margin-bottom:9px}.modal-section input{font-size:17px}
+.modal-presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.modal-presets button{border:1px solid #35404a;background:#121920;color:#cbd3d9;border-radius:10px;padding:8px 12px;cursor:pointer;transition:.18s}
+.modal-presets button:hover,.modal-presets button.selected{border-color:#bd794d;color:#ffc092;background:#e58a4e16}
+.modal-actions{display:flex;gap:9px;margin-top:22px}.modal-actions .btn{flex:1}
+@media(max-width:480px){.filter-modal{padding:19px;border-radius:19px}.modal-actions{flex-direction:column-reverse}}
 </style>
 </head>
 <body>
@@ -91,9 +109,10 @@ input:hover,select:hover{border-color:#52606b}
 <section class="filters">
 <input class="wide" id="search" placeholder="Поиск по названию сервера…" autocomplete="off">
 <select id="type"><option value="all">Все типы</option><option value="vanilla">Vanilla</option><option value="modded">Modded</option></select>
-<select id="players"><option value="0">Любой онлайн</option><option value="50">От 50 игроков</option><option value="100">От 100 игроков</option><option value="250" selected>От 250 игроков</option><option value="500">От 500 игроков</option></select>
-<select id="wipe"><option value="9999">Любой вайп</option><option value="12">До 12 часов</option><option value="24">До 24 часов</option><option value="36" selected>До 36 часов</option><option value="48">До 48 часов</option><option value="168">До 7 дней</option></select>
+<button type="button" class="filter-trigger" id="playersOpen"><span><small>Минимальный онлайн</small><strong id="playersLabel">От 250 игроков</strong></span><span>⌄</span></button>
+<button type="button" class="filter-trigger" id="wipeOpen"><span><small>Свежесть вайпа</small><strong id="wipeLabel">Не старше 36 часов</strong></span><span>⌄</span></button>
 </section>
+<div class="modal-backdrop" id="filterModal" aria-hidden="true"><section class="filter-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><h2 id="modalTitle">Настройка фильтра</h2><p id="modalHint">Выбери желаемые параметры поиска.</p></div><button class="modal-close" id="modalClose" aria-label="Закрыть">×</button></div><div class="modal-section"><label id="modalLabel" for="modalValue">Параметр</label><input id="modalValue" type="number" min="0" max="100000" step="1" inputmode="numeric"><div class="modal-presets" id="modalPresets"></div></div><div class="modal-actions"><button class="btn" id="modalCancel">Отмена</button><button class="btn primary" id="modalApply">Применить</button></div></section></div>
 <div class="actions"><button class="btn active" id="allBtn">Все серверы</button><button class="btn" id="favBtn">★ Избранное</button><button class="btn primary" id="refresh">↻ Обновить</button></div>
 <div class="note" id="notice">Загрузка списка серверов… Фильтры по вайпу и множителю могут зависеть от данных, которые указывает сам каталог.</div>
 <div class="listhead"><h2 id="listTitle">Список серверов</h2><span class="status" id="countLabel"></span></div>
@@ -103,7 +122,7 @@ input:hover,select:hover{border-color:#52606b}
 <script>
 const DATA_URL='./data/servers.json';
 const $=id=>document.getElementById(id);
-let all=[],favorites=new Set(JSON.parse(localStorage.getItem('rwf_favorites')||'[]')),showFav=false,lastUpdated=null;
+let modalKind='players',modalOriginal=0;let all=[],favorites=new Set(JSON.parse(localStorage.getItem('rwf_favorites')||'[]')),showFav=false,lastUpdated=null;
 function first(o,keys){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null}
 function normalize(s){
  const name=String(first(s,['name','hostname','title'])||'Без названия');
@@ -121,9 +140,9 @@ function normalize(s){
 function ageText(h){if(h===null)return 'Нет данных';if(h<1)return Math.round(h*60)+' мин';if(h<24)return Math.floor(h)+' ч';return Math.floor(h/24)+' д '+Math.floor(h%24)+' ч'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
- const q=$('search').value.toLowerCase().trim(),type=$('type').value,min=Number($('players').value),maxAge=Number($('wipe').value);
+ const q=$('search').value.toLowerCase().trim(),type=$('type').value,min=Number(localStorage.getItem('rwf_minplayers')||250),maxAge=Number(localStorage.getItem('rwf_maxwipe')||36);
  const rows=all.filter(s=>(!showFav||favorites.has(s.id))&&(!q||s.name.toLowerCase().includes(q))&&(type==='all'||(type==='modded')===s.modded)&&s.players>=min&&(s.age===null||s.age<=maxAge));
- $('total').textContent=all.length.toLocaleString('ru-RU');$('shown').textContent=rows.length.toLocaleString('ru-RU');$('countLabel').textContent=rows.length+' результатов';
+ $('playersLabel').textContent=min===0?'Любой онлайн':'От '+min+' игроков';$('wipeLabel').textContent=maxAge===9999?'Любой вайп':'Не старше '+maxAge+' часов';$('total').textContent=all.length.toLocaleString('ru-RU');$('shown').textContent=rows.length.toLocaleString('ru-RU');$('countLabel').textContent=rows.length+' результатов';
  $('listTitle').textContent=showFav?'Избранное':'Список серверов';
  $('servers').innerHTML=rows.length?rows.map(s=>'<article class="server"><h3>'+esc(s.name)+'</h3><div class="meta"><span class="tag '+(!s.modded?'good':'')+'">'+(s.modded?'Modded / модифицированный':'Vanilla / без модов')+'</span><span class="tag">Вайп: '+ageText(s.age)+'</span></div><div class="numbers"><div class="number"><b>'+s.players.toLocaleString('ru-RU')+'</b><small>игроков онлайн</small></div><div class="number"><b>'+(s.max||'—')+'</b><small>максимум</small></div><div class="number"><b>'+ageText(s.age)+'</b><small>возраст вайпа</small></div></div><div class="serverfoot"><button class="btn '+(favorites.has(s.id)?'active':'')+'" data-fav="'+esc(s.id)+'">'+(favorites.has(s.id)?'★ В избранном':'☆ В избранное')+'</button>'+(s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">Открыть сервер ↗</a>':'<span class="status">Ссылка недоступна</span>')+'</div></article>').join(''):'<div class="empty">Ничего не найдено. Измени фильтры или обнови список.</div>';
 }
@@ -146,7 +165,11 @@ async function load(){
   if(!all.length)$('servers').innerHTML='<div class="empty">Данные ещё не подготовлены. Попробуй обновить страницу через пару минут.</div>';
  }finally{$('refresh').disabled=false}
 }
-$('search').addEventListener('input',render);['type','players','wipe'].forEach(id=>$(id).addEventListener('change',render));
+
+function openFilter(kind){modalKind=kind;const isP=kind==='players',val=Number(localStorage.getItem(isP?'rwf_minplayers':'rwf_maxwipe')||(isP?250:36));modalOriginal=val;$('modalTitle').textContent=isP?'Минимальный онлайн':'Свежесть вайпа';$('modalHint').textContent=isP?'Показывать серверы, где игроков не меньше указанного числа.':'Отфильтровать серверы по времени с последнего вайпа.';$('modalLabel').textContent=isP?'Игроков онлайн, минимум':'Часов после вайпа, максимум';$('modalValue').min=0;$('modalValue').max=isP?100000:9999;$('modalValue').value=val;$('modalValue').placeholder=isP?'Например, 250':'Например, 36';const presets=isP?[0,50,100,250,500,1000]:[12,24,36,48,72,168,9999];$('modalPresets').innerHTML=presets.map(v=>'<button type="button" data-preset="'+v+'">'+(isP?(v===0?'Любой':v+'+'):(v===9999?'Любой':v+' ч'))+'</button>').join('');$('modalPresets').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',Number(b.dataset.preset)===val));$('filterModal').classList.add('open');$('filterModal').setAttribute('aria-hidden','false');setTimeout(()=>$('modalValue').focus(),80)}
+function closeFilter(){$('filterModal').classList.remove('open');$('filterModal').setAttribute('aria-hidden','true')}
+$('playersOpen').addEventListener('click',()=>openFilter('players'));$('wipeOpen').addEventListener('click',()=>openFilter('wipe'));$('modalClose').addEventListener('click',closeFilter);$('modalCancel').addEventListener('click',closeFilter);$('filterModal').addEventListener('click',e=>{if(e.target===$('filterModal'))closeFilter()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFilter()});$('modalPresets').addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(!b)return;$('modalValue').value=b.dataset.preset;$('modalPresets').querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b))});$('modalApply').addEventListener('click',()=>{let n=Number($('modalValue').value);if(!Number.isFinite(n)||n<0)return;n=Math.floor(n);if(modalKind==='players'){n=Math.min(n,100000);localStorage.setItem('rwf_minplayers',n)}else{n=Math.min(n,9999);localStorage.setItem('rwf_maxwipe',n)}closeFilter();render()});
+$('search').addEventListener('input',render);['type'].forEach(id=>$(id).addEventListener('change',render));
 $('refresh').addEventListener('click',load);
 $('allBtn').addEventListener('click',()=>{showFav=false;$('allBtn').classList.add('active');$('favBtn').classList.remove('active');render()});
 $('favBtn').addEventListener('click',()=>{showFav=true;$('favBtn').classList.add('active');$('allBtn').classList.remove('active');render()});
